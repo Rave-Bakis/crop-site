@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="supplier-returns.css">
 <link rel="stylesheet" href="lpo-figma.css">
+<link rel="stylesheet" href="lpo-costs.css">
 <style>
   :root{
     --cyan:#22d3ee;
@@ -13935,7 +13936,7 @@ function populateLpoReview(){
 }
 var lpocPoCounter = 9299;
 function generateLpoRef(){
-  lpocPoCounter--;
+  do { lpocPoCounter--; } while(window.lpoData['PO-' + lpocPoCounter]);
   return 'PO-' + lpocPoCounter;
 }
 function submitLpoCreate(){
@@ -13954,10 +13955,10 @@ function submitLpoCreate(){
     var sel = row.querySelector('.lpoc-product-select');
     var qty = row.querySelector('.lpoc-qty-input');
     if(sel.dataset.product){
-      items.push({ name: sel.dataset.product, unit: 'units', qtyPurchased: parseInt(qty.value, 10) || 1, unitCost: 0, qtySold: 0, unitPrice: 0 });
+      items.push(Object.assign({ name: sel.dataset.product, unit: 'units', qtyPurchased: parseInt(qty.value, 10) || 1, unitCost: 0, qtySold: 0, unitPrice: 0 }, window.getLpoItemCostSnapshot ? getLpoItemCostSnapshot(row) : {}));
     }
   });
-  lpoData[ref] = { supplier: supplier, branch: branch, items: items };
+  lpoData[ref] = { supplier: supplier, branch: branch, items: items, notes: document.getElementById('lpoc-notes').value.trim() };
   var tbody = document.getElementById('lpo-list-tbody');
   if(tbody){
     var tr = document.createElement('tr');
@@ -14963,6 +14964,7 @@ updateDemoToggleLabel();
 <script src="credit-invoices.js"></script>
 <script src="gra-expenses.js"></script>
 <script src="procurement-overview.js"></script>
+<script src="lpo-costs.js"></script>
 <script src="crop-help-resources.js"></script>
 <script src="crop-help.js"></script>
 <script src="landing-data.js"></script>
