@@ -7,12 +7,47 @@
   function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function offset(days){var d=new Date();d.setDate(d.getDate()+days);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function clone(v){return JSON.parse(JSON.stringify(v));}
-  var products=[{id:'milk',name:'Fresh Milk 1L',sku:'MIL-001',variant:'1 litre',price:2400},{id:'yogurt',name:'Greek Yogurt',sku:'YOG-500',variant:'500g',price:3600},{id:'bread',name:'Sliced Bread',sku:'BRD-001',variant:'Standard loaf',price:1800},{id:'rice',name:'Jasmine Rice',sku:'RIC-5KG',variant:'5kg bag',price:15000}];
+  // Fictional stock for exercising batch-specific Pricing rules. Prices are stored in NGN.
+  var products=[
+    {id:'milk',name:'Fresh Milk 1L',sku:'MIL-001',variant:'1 litre',category:'Dairy',price:2400},
+    {id:'yogurt',name:'Greek Yogurt',sku:'YOG-500',variant:'500g',category:'Dairy',price:3600},
+    {id:'bread',name:'Sliced Bread',sku:'BRD-001',variant:'Standard loaf',category:'Bakery',price:1800},
+    {id:'rice',name:'Jasmine Rice',sku:'RIC-5KG',variant:'5kg bag',category:'Groceries',price:15000},
+    {id:'butter',name:'Salted Butter',sku:'BUT-250',variant:'250g',category:'Dairy',price:4200},
+    {id:'cheese',name:'Cheddar Cheese',sku:'CHE-200',variant:'200g',category:'Dairy',price:5800},
+    {id:'juice',name:'Orange Juice',sku:'JUI-1L',variant:'1 litre',category:'Groceries',price:3200},
+    {id:'pasta',name:'Spaghetti Pasta',sku:'PAS-500',variant:'500g',category:'Groceries',price:1600},
+    {id:'oil',name:'Vegetable Oil',sku:'OIL-2L',variant:'2 litres',category:'Groceries',price:7800},
+    {id:'beans',name:'Honey Beans',sku:'BEA-1KG',variant:'1kg bag',category:'Groceries',price:3400},
+    {id:'sugar',name:'Granulated Sugar',sku:'SUG-1KG',variant:'1kg bag',category:'Groceries',price:2100},
+    {id:'flour',name:'All Purpose Flour',sku:'FLO-1KG',variant:'1kg bag',category:'Groceries',price:2300},
+    {id:'cereal',name:'Corn Flakes',sku:'CER-500',variant:'500g box',category:'Groceries',price:4500},
+    {id:'biscuits',name:'Oat Biscuits',sku:'BIS-300',variant:'300g pack',category:'Bakery',price:1900},
+    {id:'eggs',name:'Farm Fresh Eggs',sku:'EGG-12',variant:'12 pack',category:'Groceries',price:3800},
+    {id:'apples',name:'Red Apples',sku:'APP-6',variant:'6 pack',category:'Groceries',price:3000}
+  ];
+  function sampleBatches(){
+    // Existing IDs stay stable so previously saved offers retain their batch selections.
+    var seed=[
+      ['MIL-241','milk',0,48,7],['MIL-262','milk',0,120,60],['MIL-270','milk',1,75,90],
+      ['YOG-118','yogurt',0,32,12],['YOG-119','yogurt',0,84,75],['YOG-100','yogurt',1,0,10],['YOG-130','yogurt',2,96,120],
+      ['BRD-051','bread',0,25,3],['BRD-042','bread',0,18,-2],['BRD-062','bread',1,60,21],['BRD-073','bread',2,90,45],
+      ['RIC-101','rice',0,24,20],['RIC-102','rice',1,80,180],['RIC-103','rice',2,65,300]
+    ],branches=['Head Office – Lagos','Abuja Store','Lekki Store'];
+    products.slice(4).forEach(function(p,i){var prefix=p.sku.split('-')[0];seed.push([prefix+'-201',p.id,0,18+i*3,4+(i*2)%25],[prefix+'-202',p.id,1,60+i*4,60+i*5],[prefix+'-203',p.id,2,90+i*5,120+i*7]);});
+    seed.push(['BUT-190','butter',0,12,-5],['JUI-190','juice',1,20,-3],['CHE-190','cheese',0,0,14],['BIS-190','biscuits',2,0,18]);
+    return seed.map(function(row){return {id:row[0],productId:row[1],branch:branches[row[2]],available:row[3],expiresAt:offset(row[4]),sample:true};});
+  }
   var stock;
-  try {stock=JSON.parse(localStorage.getItem(stockKey)||'null');if(!Array.isArray(stock)){
-    stock=[{id:'MIL-241',productId:'milk',branch:'Head Office – Lagos',available:48,expiresAt:offset(7)},{id:'MIL-262',productId:'milk',branch:'Head Office – Lagos',available:120,expiresAt:offset(60)},{id:'MIL-270',productId:'milk',branch:'Abuja Store',available:75,expiresAt:offset(90)},{id:'YOG-118',productId:'yogurt',branch:'Head Office – Lagos',available:32,expiresAt:offset(12)},{id:'YOG-119',productId:'yogurt',branch:'Head Office – Lagos',available:84,expiresAt:offset(75)},{id:'BRD-051',productId:'bread',branch:'Head Office – Lagos',available:25,expiresAt:offset(3)},{id:'BRD-042',productId:'bread',branch:'Head Office – Lagos',available:18,expiresAt:offset(-2)},{id:'YOG-100',productId:'yogurt',branch:'Abuja Store',available:0,expiresAt:offset(10)}];localStorage.setItem(stockKey,JSON.stringify(stock));}
+  try {
+    var savedStock=localStorage.getItem(stockKey),seed=sampleBatches();
+    stock=savedStock?JSON.parse(savedStock):[];
+    if(!Array.isArray(stock))throw Error('Invalid saved stock batches');
+    var known=new Set(stock.map(function(b){return b.id;})),missing=seed.filter(function(b){return !known.has(b.id);});
+    // Upgrade existing browsers by adding only missing sample batches. Never replace saved stock.
+    if(missing.length){stock=stock.concat(missing);localStorage.setItem(stockKey,JSON.stringify(stock));}
     raw=localStorage.getItem(key);rules=JSON.parse(raw||'[]');if(!Array.isArray(rules)||rules.some(function(r){return !r.id||!Array.isArray(r.targets);}))throw Error('Invalid saved promotions');
-  }catch(e){error='Saved prototype data could not be loaded. Reload after restoring browser storage before saving.';rules=[];stock=stock||[];}
+  }catch(e){error='Saved prototype data could not be loaded. Reload after restoring browser storage before saving.';rules=[];stock=Array.isArray(stock)?stock:[];}
   function product(id){return products.find(function(p){return p.id===id;});}
   function batches(id){return stock.filter(function(b){return b.productId===id;}).sort(function(a,b){return (a.expiresAt||'9999').localeCompare(b.expiresAt||'9999')||a.id.localeCompare(b.id);});}
   function sellable(b,date){return b.available>0&&(!b.expiresAt||b.expiresAt>=date);}
