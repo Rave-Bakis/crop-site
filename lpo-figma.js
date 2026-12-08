@@ -14,7 +14,7 @@
   function statusFor(po,row){return statuses[po]||(row&&row.cells[6].querySelector('.grl-status-pill')?.textContent.trim())||'Pending (Sent)';}
   function normalizedStatus(value){return value==='Pending (Sent)'?'Sent':value;}
   Object.keys(savedOrders).forEach(function(po){if(!window.lpoData[po])return;Object.assign(window.lpoData[po],savedOrders[po]);var row=rowFor(po);if(row){row.cells[2].textContent=window.lpoData[po].supplier;row.cells[3].textContent=window.lpoData[po].branch;row.cells[4].textContent=window.lpoData[po].items.length+(window.lpoData[po].items.length===1?' item':' items');if(savedOrders[po].expected)row.cells[5].textContent=savedOrders[po].expected;}});
-  Object.keys(statuses).forEach(function(po){var row=rowFor(po),pill=row&&row.cells[6].querySelector('.grl-status-pill');if(pill&&['Confirmed','Cancelled'].includes(statuses[po])){pill.textContent=statuses[po];pill.className='grl-status-pill '+(statuses[po]==='Confirmed'?'matched':'discrepancy');}});
+  Object.keys(statuses).forEach(function(po){var row=rowFor(po),pill=row&&row.cells[6].querySelector('.grl-status-pill');if(pill&&['Confirmed','Completed','Cancelled'].includes(statuses[po])){pill.textContent=statuses[po];pill.className='grl-status-pill '+(statuses[po]!=='Cancelled'?'matched':'discrepancy');}});
   function icon(name){return '<img src="assets/figma-lpo/'+name+'.svg" alt="" width="'+(name==='edit'?'10.5':'16')+'" height="'+(name==='edit'?'10.5':'16')+'">';}
   function detail(label,value){return '<div class="lpo-fg-detail-row"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';}
   host.className='dash-content lpo-figma-view';

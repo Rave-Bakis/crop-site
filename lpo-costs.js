@@ -80,8 +80,31 @@
     var host=document.getElementById('view-lpo-details'),body=host.querySelector('#lpo-fg-items-body');
     host.querySelector('.lpoc-detail-estimate')?.remove();
     var estimated=order.items.some(function(item){return Object.prototype.hasOwnProperty.call(item,'previousUnitCost');});
-    body.closest('table').querySelector('thead tr').innerHTML='<th>Product / SKU</th><th>Qty</th><th>'+(estimated?'Previous Cost Price':'Unit Cost')+'</th><th>'+(estimated?'Estimated Amount':'Amount')+'</th>';
-    body.innerHTML=order.items.map(function(item){var cost=estimated?item.previousUnitCost:item.unitCost;return '<tr><td>'+esc(item.name)+'<small class="lpo-cost-sku">'+esc(item.sku||'—')+'</small></td><td class="lpo-cost-number">'+item.qtyPurchased+' '+esc(item.unit)+'</td><td class="lpo-cost-number">'+(cost==null?'No previous purchase':money(cost))+'</td><td class="lpo-cost-number">'+(cost==null?'—':money(cost*item.qtyPurchased))+'</td></tr>';}).join('');
+    var performance=['confirmed','completed'].includes((host.querySelector('#lpo-fg-status')?.textContent||'').trim().toLowerCase());
+    host.querySelector('.lpo-sales-metrics')?.remove();
+    body.closest('table').classList.toggle('lpo-sales-table',performance);
+    if(performance){
+      var values=order.items.map(function(item){
+        var number=function(value){return value!=null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;};
+        var cost=number(item.actualUnitCost??item.unitCost),sold=number(item.qtySold)??0,price=number(item.unitPrice),qty=number(item.qtyPurchased)??0;
+        // A new LPO's zero placeholder is not an actual purchase cost. Previous costs remain estimates.
+        if(Object.prototype.hasOwnProperty.call(item,'previousUnitCost')&&cost===0&&item.actualUnitCost==null&&!item.costRecorded)cost=null;
+        var revenue=number(item.totalSales)??(sold===0?0:price==null?null:sold*price);
+        return {cost:cost,sold:sold,price:price,qty:qty,totalCost:cost==null?null:qty*cost,revenue:revenue,profit:sold===0?0:cost==null||revenue==null?null:revenue-sold*cost};
+      });
+      var sum=function(key){return values.some(function(v){return v[key]==null;})?null:values.reduce(function(total,v){return total+v[key];},0);};
+      var amount=function(value){return value==null?'Not recorded':money(value);};
+      var metrics=document.createElement('section');metrics.className='lpo-sales-metrics';metrics.setAttribute('aria-label','Purchase order sales summary');
+      metrics.innerHTML=[['LPO Total',sum('totalCost')],['Sales Revenue',sum('revenue')],['Gross Profit',sum('profit')]].map(function(metric,index){return '<article class="lpo-fg-card '+(index===2?'lpo-sales-profit':'')+'"><span>'+metric[0]+'</span><strong>'+amount(metric[1])+'</strong></article>';}).join('');
+      host.querySelector('.lpo-fg-columns').before(metrics);
+      body.closest('table').querySelector('thead tr').innerHTML='<th>Product</th><th>Qty Purchased</th><th>Unit Cost</th><th>Total Cost</th><th>Qty Sold</th><th>Unit Price</th><th>Total Sales</th><th>Profit</th>';
+      body.innerHTML=order.items.map(function(item,index){var v=values[index];return '<tr><td>'+esc(item.name)+'<small class="lpo-cost-sku">'+esc(item.sku||'—')+'</small></td><td class="lpo-cost-number">'+v.qty.toLocaleString()+' '+esc(item.unit||'units')+'</td><td class="lpo-cost-number">'+amount(v.cost)+'</td><td class="lpo-cost-number lpo-sales-amount">'+amount(v.totalCost)+'</td><td class="lpo-cost-number">'+v.sold.toLocaleString()+'</td><td class="lpo-cost-number">'+amount(v.price)+'</td><td class="lpo-cost-number lpo-sales-amount">'+amount(v.revenue)+'</td><td class="lpo-cost-number '+(v.profit==null?'':v.profit<0?'lpo-sales-loss':'lpo-sales-gain')+'">'+amount(v.profit)+'</td></tr>';}).join('');
+      var profit=metrics.querySelector('.lpo-sales-profit strong');profit.classList.toggle('lpo-sales-loss',sum('profit')<0);
+      var note=document.createElement('p');note.className='lpo-sales-note';note.textContent='Gross profit is sales revenue minus the actual cost of the quantity sold. Previous cost estimates are not used to calculate profit.';metrics.appendChild(note);
+    }else{
+      body.closest('table').querySelector('thead tr').innerHTML='<th>Product / SKU</th><th>Qty</th><th>'+(estimated?'Previous Cost Price':'Unit Cost')+'</th><th>'+(estimated?'Estimated Amount':'Amount')+'</th>';
+      body.innerHTML=order.items.map(function(item){var cost=estimated?item.previousUnitCost:item.unitCost;return '<tr><td>'+esc(item.name)+'<small class="lpo-cost-sku">'+esc(item.sku||'—')+'</small></td><td class="lpo-cost-number">'+item.qtyPurchased+' '+esc(item.unit)+'</td><td class="lpo-cost-number">'+(cost==null?'No previous purchase':money(cost))+'</td><td class="lpo-cost-number">'+(cost==null?'—':money(cost*item.qtyPurchased))+'</td></tr>';}).join('');
+    }
     if(estimated){var card=document.createElement('section');card.className='lpoc-estimate lpoc-detail-estimate';card.innerHTML=summary(order.items);body.closest('.lpo-fg-items').appendChild(card);}
     var currency=Array.from(host.querySelectorAll('.lpo-fg-detail-row')).find(function(row){return row.querySelector('span').textContent==='Currency';});if(currency)currency.querySelector('strong').textContent=window.cropMarket.currency;
     return result;
