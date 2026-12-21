@@ -1,53 +1,58 @@
 /* A dedicated A4 invoice, separate from the portal's cards and payment history. */
 #ci-print{display:none}
 #ci-print.ci-print-measuring{display:block!important;position:fixed;left:-100000px;top:0;width:186mm;pointer-events:none;visibility:hidden}
-#ci-print .cpi-sheet{box-sizing:border-box;width:186mm;margin:0 auto;padding:0;background:#fff;color:#171717;font:10pt/1.35 Arial,Helvetica,sans-serif;text-align:left}
+#ci-print .cpi-sheet{box-sizing:border-box;width:186mm;margin:0 auto;padding:0;background:#fff;color:#152640;font:10pt/1.35 Arial,Helvetica,sans-serif;text-align:left}
 #ci-print .cpi-sheet *{box-sizing:border-box}
-#ci-print .cpi-business{text-align:center;border-bottom:2px solid #222;padding:0 0 5mm;margin-bottom:6mm}
-#ci-print .cpi-business h1{font:700 21pt/1.15 Arial,Helvetica,sans-serif;letter-spacing:.5pt;text-transform:uppercase;color:#111;margin:0 0 2mm;overflow-wrap:anywhere}
-#ci-print .cpi-business p{font-size:9pt;margin:1mm 0 2mm;overflow-wrap:anywhere}
-#ci-print .cpi-title{font-size:13pt;font-weight:700;letter-spacing:3pt;margin-top:3mm}
-#ci-print .cpi-parties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,77mm);gap:9mm;margin-bottom:6mm;align-items:start}
-#ci-print h2{font:700 9pt/1.35 Arial,Helvetica,sans-serif;text-transform:uppercase;letter-spacing:.5pt;margin:0 0 2mm;color:#222}
+#ci-print .cpi-business{display:flex;justify-content:space-between;align-items:center;gap:6mm;border-top:3mm solid #17365d;border-bottom:1px solid #b9cde2;padding:4mm 0;margin-bottom:5mm}
+#ci-print .cpi-seller{display:flex;align-items:center;gap:4mm;min-width:0}
+#ci-print .cpi-seller>div{min-width:0}
+#ci-print .cpi-logo{display:block;flex:0 0 20mm;width:20mm;height:17mm;object-fit:contain;object-position:center}
+#ci-print .cpi-business h1{font:700 18pt/1.15 Arial,Helvetica,sans-serif;color:#17365d;margin:0;overflow-wrap:anywhere}
+#ci-print .cpi-business p{font-size:8.5pt;margin:1.2mm 0 0;color:#405873;white-space:pre-line;overflow-wrap:anywhere}
+#ci-print .cpi-title{flex:none;font-size:22pt;font-weight:700;letter-spacing:-.5pt;color:#1b5595}
+#ci-print .cpi-parties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,77mm);gap:9mm;margin-bottom:5mm;align-items:start}
+#ci-print h2{font:700 9pt/1.35 Arial,Helvetica,sans-serif;text-transform:uppercase;letter-spacing:.5pt;margin:0 0 2mm;color:#1b5595}
 #ci-print .cpi-bill>strong{display:block;font-size:11pt;overflow-wrap:anywhere}
 #ci-print .cpi-bill p{margin:1.5mm 0 0;line-height:1.5;overflow-wrap:anywhere}
-#ci-print .cpi-meta{margin:0;font-size:9pt}
+#ci-print .cpi-meta{margin:0;padding:2mm 3mm;border-left:2px solid #6a9dcb;background:#eef5fc;font-size:9pt}
 #ci-print .cpi-meta>div{display:grid;grid-template-columns:29mm minmax(0,1fr);gap:2mm;padding:1mm 0}
-#ci-print .cpi-meta dt{font-weight:400;color:#444}
+#ci-print .cpi-meta dt{font-weight:400;color:#405873}
 #ci-print .cpi-meta dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
 #ci-print .cpi-items{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;line-height:1.3;margin:0}
-#ci-print .cpi-items th,#ci-print .cpi-items td{border:1px solid #555;padding:2.2mm 1.8mm;vertical-align:top;overflow-wrap:anywhere}
-#ci-print .cpi-items thead th{background:#242424;color:#fff;text-transform:uppercase;font-size:8pt;font-weight:700;letter-spacing:.15pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#ci-print .cpi-items th,#ci-print .cpi-items td{border:1px solid #aabed4;padding:1.8mm 1.8mm;vertical-align:top;overflow-wrap:anywhere}
+#ci-print .cpi-items thead th{background:#17365d;color:#fff;text-transform:uppercase;font-size:8pt;font-weight:700;letter-spacing:.15pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #ci-print .cpi-items th:nth-child(1),#ci-print .cpi-items td:nth-child(1),#ci-print .cpi-items th:nth-child(2),#ci-print .cpi-items td:nth-child(2){text-align:center}
 #ci-print .cpi-items th:nth-child(3),#ci-print .cpi-items td:nth-child(3){text-align:left}
 #ci-print .cpi-items th:nth-child(4),#ci-print .cpi-items td:nth-child(4),#ci-print .cpi-items th:nth-child(5),#ci-print .cpi-items td:nth-child(5){text-align:right;font-variant-numeric:tabular-nums}
+#ci-print .cpi-items tbody tr:nth-child(even){background:#f5f9fd}
 #ci-print .cpi-items tfoot th{font-weight:400;text-align:right!important;font-size:8.5pt;vertical-align:middle}
 #ci-print .cpi-items tfoot td:not(.cpi-in-words){text-align:right!important;vertical-align:middle;font-variant-numeric:tabular-nums}
 #ci-print .cpi-items .cpi-in-words{text-align:left!important;vertical-align:bottom;padding:4mm;font-size:9pt}
 #ci-print .cpi-in-words span{display:block;color:#555;font-size:8pt;margin-bottom:2mm}
 #ci-print .cpi-in-words strong{display:block;font-weight:600;line-height:1.5}
 #ci-print .cpi-items .cpi-total th,#ci-print .cpi-items .cpi-total td,#ci-print .cpi-items .cpi-balance th,#ci-print .cpi-items .cpi-balance td{font-weight:700}
-#ci-print .cpi-items .cpi-balance{background:#f0f0f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-#ci-print .cpi-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9mm;margin-top:6mm;font-size:9pt}
+#ci-print .cpi-items .cpi-balance{background:#def0ff;color:#163c68}
+#ci-print .cpi-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9mm;margin-top:5mm;font-size:9pt}
 #ci-print .cpi-bottom p{margin:0 0 2mm;line-height:1.5;overflow-wrap:anywhere}
 #ci-print .cpi-bottom p span{color:#555}#ci-print .cpi-bottom strong{font-weight:600}
 #ci-print .cpi-notes{white-space:pre-wrap}
 #ci-print .cpi-footer{margin-top:9mm;font-size:8pt;color:#444;text-align:center}
 #ci-print .cpi-signatures{display:flex;justify-content:space-between;gap:18mm;margin:0 0 7mm;text-align:left;font-size:8pt;color:#333}
 #ci-print .cpi-signatures>div{width:64mm;max-width:46%}
-#ci-print .cpi-signatures span{display:block;border-top:1px solid #666;margin-bottom:2mm}
+#ci-print .cpi-signatures span{display:block;border-top:1px solid #8faac7;margin-bottom:2mm}
 #ci-print .cpi-footer p{margin:0 0 1mm;font-weight:600}#ci-print .cpi-footer small{font-size:7pt}
 @page cropInvoice{size:A4 portrait;margin:12mm}
 @media print{
   body.ci-printing{background:#fff!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;overflow:visible!important}
   body.ci-printing> :not(#ci-print){display:none!important}
-  body.ci-printing #ci-print{display:block!important;page:cropInvoice;margin:0!important;padding:0!important;width:100%;background:#fff}
+  body.ci-printing #ci-print{display:block!important;print-color-adjust:exact;-webkit-print-color-adjust:exact;page:cropInvoice;margin:0!important;padding:0!important;width:100%;background:#fff}
   #ci-print .cpi-sheet{break-inside:avoid-page;page-break-inside:avoid}
   #ci-print tr,#ci-print .cpi-bottom,#ci-print .cpi-footer{break-inside:avoid;page-break-inside:avoid}
 }
 #ci-print .cpi-sheet.cpi-compact{font-size:9pt;line-height:1.25}
-#ci-print .cpi-compact .cpi-business{padding-bottom:3mm;margin-bottom:4mm}
-#ci-print .cpi-compact .cpi-business h1{font-size:18pt}
+#ci-print .cpi-compact .cpi-business{padding:3mm 0;margin-bottom:4mm}
+#ci-print .cpi-compact .cpi-business h1{font-size:16pt}
+#ci-print .cpi-compact .cpi-logo{height:14mm}
 #ci-print .cpi-compact .cpi-parties{margin-bottom:4mm}
 #ci-print .cpi-compact .cpi-items{font-size:8.5pt;line-height:1.2}
 #ci-print .cpi-compact .cpi-items th,#ci-print .cpi-compact .cpi-items td{padding:1.2mm 1.5mm}

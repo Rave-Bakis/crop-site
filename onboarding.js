@@ -76,8 +76,28 @@
   byId('ob-checkout-cancel').onclick=function(){checkoutAction=null;checkout.close();};
   byId('ob-checkout-confirm').onclick=function(){var fn=checkoutAction;checkoutAction=null;checkout.close();if(fn)fn();};
   signupForm.onsubmit=function(e){e.preventDefault();if(!signupForm.reportValidity())return false;openCheckout(planNames[chosenPlan]+' plan · '+money(amountDue())+' '+(billing==='annually'?'annually':'monthly'),function(){document.querySelectorAll('.ob-company-name,.receipt-mock .rname').forEach(function(el){el.textContent=byId('ob-company').value.trim();});byId('ob-password').value='';window.showView('onboarding1');});return false;};
-  var logoUrl='';
-  byId('ob-logo').onchange=async function(){var file=this.files[0],error=byId('ob-logo-error');error.textContent='';if(!file)return;if(!['image/png','image/jpeg'].includes(file.type)||file.size>2*1024*1024){error.textContent='Choose a PNG or JPG image up to 2MB.';this.value='';return;}var bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());var valid=file.type==='image/png'?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:bytes[0]===255&&bytes[1]===216&&bytes[2]===255;if(!valid){error.textContent='This file is not a valid PNG or JPG image.';this.value='';return;}if(this.files[0]!==file)return;if(logoUrl)URL.revokeObjectURL(logoUrl);logoUrl=URL.createObjectURL(file);byId('ob-logo-preview').src=logoUrl;byId('ob-logo-preview').hidden=false;};
+  var businessLogo = '';
+  byId('ob-logo').onchange = async function () {
+    var file = this.files[0], error = byId('ob-logo-error');
+    error.textContent = '';
+    if (!file) return;
+    var next = profile.querySelector('[data-ob-next]');
+    next.disabled = true;
+    try {
+      var logo = await window.cropBusinessProfile.readLogo(file);
+      if (this.files[0] !== file) return;
+      businessLogo = logo;
+      byId('ob-logo-preview').src = logo;
+      byId('ob-logo-preview').hidden = false;
+    } catch (err) {
+      if (this.files[0] === file) {
+        this.value = '';
+        error.textContent = err.message;
+      }
+    } finally {
+      if (!this.files.length || this.files[0] === file) next.disabled = false;
+    }
+  };
   function terminalSelected(){return byId('ob-terminal-toggle').getAttribute('aria-pressed')==='true';}
   function quantity(){return Math.max(1,Math.min(100,Math.floor(Number(byId('ob-terminal-qty').value)||1)));}
   function terminalPrice(){var qty=quantity();byId('ob-terminal-qty').value=qty;terminalPaid=false;byId('ob-terminal-status').textContent='';byId('ob-terminal-count').textContent='Total ('+qty+' terminal'+(qty===1?'':'s')+')';byId('ob-terminal-total').textContent=money(qty*45000);byId('ob-terminal-pay').textContent='Pay '+money(qty*45000);}
@@ -86,7 +106,25 @@
   byId('ob-terminal-pay').onclick=function(){if(!validate(paystack))return;openCheckout(quantity()+' physical terminal(s) · '+money(quantity()*45000),function(){terminalPaid=true;byId('ob-terminal-status').textContent='Demo payment completed. No charge was made.';});};
   function validate(root){if(root===byId('view-onboarding6')){var emails=team.value.split(',').map(function(v){return v.trim();}).filter(Boolean);var probe=document.createElement('input');probe.type='email';var invalid=emails.some(function(value){probe.value=value;return !probe.checkValidity();});team.setCustomValidity(invalid?'Enter valid email addresses separated by commas.':'');}var inputs=Array.from(root.querySelectorAll('input,select,textarea')).filter(function(input){return input.type!=='file'&&!input.closest('[hidden]');});for(var input of inputs){if(!input.reportValidity())return false;}return true;}
   // Save only non-secret setup preferences. Passwords and banking details stay out of browser storage.
-  function savePreferences(){var ids=['ob-company','ob-business-type','ob-country','ob-registration','ob-branch','ob-address','ob-currency','ob-vat','rcpt-header','rcpt-footer','ob-receipt-layout','ob-sales-point'];var settings={plan:planNames[chosenPlan],billing:billing};ids.forEach(function(id){settings[id]=byId(id).value;});try{localStorage.setItem('crop-onboarding-settings-v2',JSON.stringify(settings));complete.querySelector('.ob-save-status').textContent='';}catch(error){complete.querySelector('.ob-save-status').textContent='Your setup could not be saved in this browser. Keep this tab open to retain your entries.';}}
+  function savePreferences() {
+    var ids = ['ob-company','ob-phone','ob-business-type','ob-country','ob-registration','ob-branch','ob-address','ob-currency','ob-vat','rcpt-header','rcpt-footer','ob-receipt-layout','ob-sales-point'];
+    var settings = { plan: planNames[chosenPlan], billing: billing };
+    var status = complete.querySelector('.ob-save-status');
+    ids.forEach(function (id) { settings[id] = byId(id).value; });
+    try {
+      localStorage.setItem('crop-onboarding-settings-v2', JSON.stringify(settings));
+      window.cropBusinessProfile.save({
+        name: settings['ob-company'].trim(),
+        address: settings['ob-address'].trim(),
+        phone: settings['ob-phone'].trim(),
+        logo: businessLogo
+      });
+      window.dispatchEvent(new Event('crop-business-profile-ready'));
+      status.textContent = '';
+    } catch (_) {
+      status.textContent = 'Your setup could not be saved in this browser. Keep this tab open to retain your entries.';
+    }
+  }
   document.querySelectorAll('.ob-view [data-ob-go]').forEach(function(btn){btn.onclick=function(){if(btn.dataset.obGo==='dashboard')savePreferences();window.showView(btn.dataset.obGo);};});
   document.querySelectorAll('.ob-view [data-ob-next]').forEach(function(btn){btn.onclick=function(){var root=btn.closest('.view');if(!validate(root))return;if(root===paystack&&terminalSelected()&&!terminalPaid){byId('ob-terminal-status').textContent='Complete the demo terminal payment, or deselect Physical Terminal to continue without it.';return;}if(btn.dataset.obNext==='onboarding9')savePreferences();window.showView(btn.dataset.obNext);};});
   window.selectCropOnboardingPlan=function(index,cycle){if(!Number.isInteger(index)||index<0||index>=prices.length)return;chosenPlan=index;billing=cycle==='annually'?'annually':'monthly';hasChosenPlan=true;updatePrice();window.showView('signup');};
