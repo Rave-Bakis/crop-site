@@ -128,7 +128,7 @@
     items.forEach(function(i){i.total=round(i.quantity*i.unitPrice);});
     var subtotal=round(items.reduce(function(sum,i){return sum+i.total;},0)),vat=round(subtotal*0.075);
     if(!Number.isSafeInteger(Math.round((subtotal+vat)*100))){alert('Invoice amount is too large. Please check the quantities and prices.');return null;}
-    var i={id:uid('CR'),number:nextNumber(),customerId:c.id,customer:JSON.parse(JSON.stringify(c)),date:issued,dueDate:due,items:items,subtotal:subtotal,vat:vat,total:round(subtotal+vat),notes:val('ci-notes'),bank:{name:val('gis-bank-name'),accountNumber:val('gis-account-number'),accountName:val('gis-account-name')},createdAt:new Date().toISOString(),payments:[]};
+    var i={id:uid('CR'),number:nextNumber(),issuer:{name:invoiceView.querySelector('.dash-sidebar-head .name').textContent.trim()},customerId:c.id,customer:JSON.parse(JSON.stringify(c)),date:issued,dueDate:due,items:items,subtotal:subtotal,vat:vat,total:round(subtotal+vat),notes:val('ci-notes'),bank:{name:val('gis-bank-name'),accountNumber:val('gis-account-number'),accountName:val('gis-account-name')},createdAt:new Date().toISOString(),payments:[]};
     if(!commit({customers:state.customers,invoices:state.invoices.concat([i])}))return null;
     selectedInvoice=i;
     document.getElementById('gis-inv-number').value=i.number;
@@ -174,6 +174,20 @@
     var url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'})),link=document.createElement('a');link.href=url;link.download='credit-invoices-'+today()+'.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
   };
   function invoiceMarkup(i){return '<div class="ci-heading"><div><h2>'+esc(i.number)+'</h2><p class="ci-muted">Credit Order · Issued '+date(i.date)+' · Due '+date(i.dueDate)+'</p></div>'+badge(i)+'</div><div class="gis-grid-2"><div><h3>Bill To</h3><p>'+esc(i.customer.name)+'<br>'+[i.customer.contactName,i.customer.phone,i.customer.email,i.customer.address].filter(Boolean).map(esc).join('<br>')+'</p></div><div><h3>Payment Account</h3><p>'+[i.bank.name,i.bank.accountName,i.bank.accountNumber].filter(Boolean).map(esc).join('<br>')+'</p></div></div><div class="ci-table-wrap"><table class="ci-table"><thead><tr><th>Description</th><th>Quantity</th><th>Unit Price</th><th>Total</th></tr></thead><tbody>'+i.items.map(function(it){return '<tr><td>'+esc(it.description)+'</td><td>'+it.quantity+'</td><td>'+money(it.unitPrice)+'</td><td>'+money(it.total)+'</td></tr>';}).join('')+'</tbody></table></div><div class="ci-summary"><p>Subtotal <strong>'+money(i.subtotal)+'</strong></p><p>VAT (7.5%) <strong>'+money(i.vat)+'</strong></p><p>Total <strong>'+money(i.total)+'</strong></p><p>Amount Paid <strong>'+money(paidAmount(i))+'</strong></p><p>Balance Due <strong>'+money(balance(i))+'</strong></p></div>'+(i.notes?'<h3>Credit Terms &amp; Notes</h3><p class="ci-notes">'+esc(i.notes)+'</p>':'')+paymentHistory(i);}
+  function invoiceAmountWords(amount){
+    var small=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+    var tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+    function group(n){var parts=[];if(n>=100){parts.push(small[Math.floor(n/100)]+' Hundred');n%=100;}if(n>=20){parts.push(tens[Math.floor(n/10)]+(n%10?' '+small[n%10]:''));}else if(n)parts.push(small[n]);return parts.join(' ');}
+    function words(n){if(!n)return small[0];var units=['',' Thousand',' Million',' Billion',' Trillion'],parts=[],index=0;while(n){var part=n%1000;if(part)parts.unshift(group(part)+units[index]);n=Math.floor(n/1000);index++;}return parts.join(' ');}
+    var cents=Math.round(cropMarket.toLocal(amount)*100),whole=Math.floor(cents/100),fraction=cents%100,usd=cropMarket.currency==='USD';
+    return words(whole)+' '+(usd?(whole===1?'Dollar':'Dollars'):'Naira')+(fraction?', '+words(fraction)+' '+(usd?(fraction===1?'Cent':'Cents'):'Kobo'):'')+' Only';
+  }
+  function printInvoiceMarkup(i){
+    var seller=i.issuer||{},name=seller.name||invoiceView.querySelector('.dash-sidebar-head .name').textContent.trim(),bank=i.bank||{},terms=i.notes||'Payment is due on '+date(i.dueDate)+'. Please quote the invoice number with your payment.';
+    var sum=[['Subtotal',i.subtotal],['VAT (7.5%)',i.vat],['Invoice Total',i.total],['Amount Paid',paidAmount(i)],['Balance Due',balance(i)]];
+    return '<article class="cpi-sheet '+(i.items.length>14?'cpi-compact':'')+'"><header class="cpi-business"><h1>'+esc(name)+'</h1>'+([seller.address,seller.phone,seller.email].filter(Boolean).length?'<p>'+[seller.address,seller.phone,seller.email].filter(Boolean).map(esc).join(' · ')+'</p>':'')+'<div class="cpi-title">INVOICE</div></header><section class="cpi-parties"><div class="cpi-bill"><h2>Bill To</h2><strong>'+esc(i.customer.name)+'</strong><p>'+[i.customer.contactName,i.customer.address,i.customer.phone,i.customer.email].filter(Boolean).map(esc).join('<br>')+'</p></div><dl class="cpi-meta"><div><dt>Invoice No.</dt><dd>'+esc(i.number)+'</dd></div><div><dt>Invoice Date</dt><dd>'+date(i.date)+'</dd></div><div><dt>Payment Due</dt><dd>'+date(i.dueDate)+'</dd></div><div><dt>Currency</dt><dd>'+esc(cropMarket.currency)+'</dd></div><div><dt>Payment Status</dt><dd>'+esc(status(i))+'</dd></div></dl></section><table class="cpi-items"><colgroup><col style="width:5%"><col style="width:8%"><col style="width:43%"><col style="width:21%"><col style="width:23%"></colgroup><thead><tr><th scope="col">#</th><th scope="col">Qty</th><th scope="col">Description</th><th scope="col">Unit Price</th><th scope="col">Amount</th></tr></thead><tbody>'+i.items.map(function(item,index){return '<tr><td>'+(index+1)+'</td><td>'+esc(item.quantity)+'</td><td>'+esc(item.description)+'</td><td>'+money(item.unitPrice)+'</td><td>'+money(item.total)+'</td></tr>';}).join('')+'</tbody><tfoot>'+sum.map(function(row,index){return '<tr class="'+(index===2?'cpi-total':index===4?'cpi-balance':'')+'">'+(index===0?'<td colspan="3" rowspan="5" class="cpi-in-words"><span>Invoice amount in words</span><strong>'+esc(invoiceAmountWords(i.total))+'</strong></td>':'')+'<th scope="row">'+row[0]+'</th><td>'+money(row[1])+'</td></tr>';}).join('')+'</tfoot></table><section class="cpi-bottom"><div><h2>Payment Details</h2>'+(bank.name||bank.accountName||bank.accountNumber?'<p>'+[['Bank',bank.name],['Account Name',bank.accountName],['Account No.',bank.accountNumber]].filter(function(row){return row[1];}).map(function(row){return '<span>'+row[0]+':</span> <strong>'+esc(row[1])+'</strong>';}).join('<br>')+'</p>':'<p>Contact '+esc(name)+' for payment instructions.</p>')+'<p><span>Payment Reference:</span> <strong>'+esc(i.number)+'</strong></p></div><div><h2>Payment Terms &amp; Notes</h2><p class="cpi-notes">'+esc(terms)+'</p></div></section><footer class="cpi-footer"><div class="cpi-signatures"><div><span></span>Authorised By</div><div><span></span>Customer Acknowledgement</div></div><p>Thank you for your business.</p><small>'+esc(i.number)+' · Generated with C.R.O.P</small></footer></article>';
+  }
+
   function receiptFileError(file){
     if(file.size===0)return 'The receipt file is empty. Choose a PDF, JPG or PNG file.';
     if(file.size>5*1024*1024)return 'Receipt exceeds 5MB. Choose a smaller file.';
@@ -291,7 +305,23 @@
       } finally {paymentSaving=false;submit.disabled=false;submit.textContent=originalLabel;}
     };
   };
-  window.ciPrintInvoice=function(id){var i=state.invoices.find(function(i){return i.id===id;});if(!i)return;var print=document.getElementById('ci-print');if(!print){print=document.createElement('div');print.id='ci-print';document.body.appendChild(print);}print.innerHTML='<h1>Hawkeye Foods</h1>'+invoiceMarkup(i);window.print();};
+  window.ciPrintInvoice=function(id){
+    var i=state.invoices.find(function(i){return i.id===id;});if(!i)return;
+    var print=document.getElementById('ci-print');if(!print){print=document.createElement('div');print.id='ci-print';document.body.appendChild(print);}
+    print.style.cssText='';print.innerHTML=printInvoiceMarkup(i);print.classList.add('ci-print-measuring');
+    var sheet=print.querySelector('.cpi-sheet');
+    // Measure the dedicated print layout at its physical A4 width. Scale the entire
+    // sheet together, preserving all invoice lines, rather than clipping content.
+    var height=sheet.getBoundingClientRect().height||sheet.scrollHeight;
+    var available=267*96/25.4,scale=height>available?Math.floor(available/height*1000)/1000:1;
+    print.style.height=Math.ceil(height*scale)+'px';
+    sheet.style.transform='scale('+scale+')';sheet.style.transformOrigin='top left';
+    sheet.style.position='absolute';sheet.style.top='0';sheet.style.left=((186*96/25.4)*(1-scale)/2)+'px';
+    print.classList.remove('ci-print-measuring');
+    var title=document.title;document.title=i.number+' - '+i.customer.name;
+    document.body.classList.add('ci-printing');
+    try{window.print();}finally{document.body.classList.remove('ci-printing');document.title=title;}
+  };
   window.gisAction=function(type){var i=selectedInvoice||ciGenerate();if(!i)return;if(type==='pdf'||type==='print'){ciPrintInvoice(i.id);return;}if(type==='whatsapp'){var message='Invoice '+i.number+' — Hawkeye Foods\nBill to: '+i.customer.name+'\nIssued: '+date(i.date)+'\nPayment due: '+date(i.dueDate)+'\n\n'+i.items.map(function(x){return x.description+' × '+x.quantity+' — '+money(x.total);}).join('\n')+'\n\nSubtotal: '+money(i.subtotal)+'\nVAT (7.5%): '+money(i.vat)+'\nTotal: '+money(i.total)+'\nAmount paid: '+money(paidAmount(i))+'\nBalance due: '+money(balance(i))+'\n\n'+[i.bank.name,i.bank.accountName,i.bank.accountNumber,i.notes].filter(Boolean).join('\n');window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');notify('Continue in WhatsApp to choose the recipient and send the invoice details.');return;}if(type==='email'){if(!i.customer.email){notify('No email address is saved for this customer. Print or save the invoice as PDF to share.');return;}var body='Dear '+i.customer.name+',\n\nInvoice '+i.number+'\nInvoice date: '+date(i.date)+'\nPayment due: '+date(i.dueDate)+'\n\n'+i.items.map(function(x){return x.description+' × '+x.quantity+' — '+money(x.total);}).join('\n')+'\n\nSubtotal: '+money(i.subtotal)+'\nVAT: '+money(i.vat)+'\nTotal: '+money(i.total)+'\n\n'+[i.bank.name,i.bank.accountName,i.bank.accountNumber,i.notes].filter(Boolean).join('\n');window.location.href='mailto:'+encodeURIComponent(i.customer.email)+'?subject='+encodeURIComponent('Invoice '+i.number)+'&body='+encodeURIComponent(body);notify('Email draft opened in your mail app. Attach a saved PDF if needed.');}};
   document.addEventListener('keydown',function(event){
     if(!paymentOverlay.classList.contains('open'))return;
