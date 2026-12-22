@@ -27,6 +27,13 @@
     return Object.assign(batch, { unit:'units', branch:'Main Store', receivedAt:'2023-01-01' });
   });
 
+  function withOpeningStock(saved) {
+    var seed = openingStock.concat(window.cropGraDemo?.openingStock || []);
+    var known = new Set(saved.map(function (batch) { return batch.id; }));
+    return seed.filter(function (batch) { return !known.has(batch.id); })
+      .map(function (batch) { return { ...batch }; }).concat(saved);
+  }
+
   function previousPurchase(item, receipt) {
     var history = window.getProcurementCostHistory?.() || [];
     return history.filter(function (entry) {
@@ -48,7 +55,7 @@
   }
 
   function receive(next, receipt) {
-    next.stockBatches ||= openingStock.map(function (batch) { return { ...batch }; });
+    next.stockBatches = withOpeningStock(next.stockBatches || []);
     receipt.pricing = [];
     receipt.items.forEach(function (item, index) {
       if (item.qtyPurchased <= 0) return;
@@ -195,8 +202,8 @@
     return sales.querySelector('.pos-sessionbar span:nth-child(2) b').textContent.trim();
   }
   function availableBatches() {
-    var stock = store.read();
-    return (stock.length ? stock : openingStock).filter(function (batch) {
+    var stock = withOpeningStock(store.read());
+    return stock.filter(function (batch) {
       return batch.branch === salesBranch() && sellable(batch);
     });
   }
@@ -289,7 +296,7 @@
       return false;
     }
     var error = store.update(function (next) {
-      next.stockBatches ||= openingStock.map(function (batch) { return { ...batch }; });
+      next.stockBatches = withOpeningStock(next.stockBatches || []);
       rows.forEach(function (row) {
         var batch = next.stockBatches.find(function (batch) { return batch.id === row.dataset.graBatch; });
         var quantity = cartQuantity(row);
