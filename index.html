@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="crop-market.js"></script>
+<script src="crop-market.js?v=2"></script>
 <link rel="stylesheet" href="crop-market.css">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="lpo-figma.css">
 <link rel="stylesheet" href="lpo-costs.css">
 <link rel="stylesheet" href="lpo-sales.css">
+<link rel="stylesheet" href="gra-pricing.css">
 <link rel="stylesheet" href="pricing-batches.css">
 <link rel="stylesheet" href="marketing-flow.css">
 <link rel="stylesheet" href="pricing-flow.css">
@@ -4091,6 +4092,16 @@
                         <svg viewBox="0 0 12 12" fill="none" stroke-width="1.6"><path d="M3 5 6 8l3-3"/></svg>
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                <div class="sys-section">
+                  <h4>Number Display</h4>
+                  <div class="sys-toggle-row">
+                    <label id="sys-round-label" for="sys-round-display">Round currency amounts to the nearest tenth
+                      <small class="sys-round-help" id="sys-round-help">Shows 1 decimal place in the portal, for example 123.46 becomes 123.5. Saved amounts, payment fields and documents use exact figures.</small>
+                    </label>
+                    <button type="button" class="sys-toggle" id="sys-round-display" role="switch" aria-checked="false" aria-labelledby="sys-round-label" aria-describedby="sys-round-help" onclick="sysToggle(this)"></button>
                   </div>
                 </div>
 
@@ -12842,7 +12853,7 @@ function fmtNaira(n){
   return cropMarket.format(n,0);
 }
 
-function confirmGraExpiryDates(){
+function confirmGraExpiryDates(options){
   closeGraExpiryModal();
 
   var expected = 0, received = 0;
@@ -12882,7 +12893,7 @@ function confirmGraExpiryDates(){
     if(recvEl) recvEl.textContent = fmtNaira(received);
     if(varEl) varEl.textContent = (variance >= 0 ? '+' : '') + fmtNaira(variance);
     populateGraPartialDiscrepancies(discrepancyItems);
-    alert('GRA confirmed with discrepancies and product expiry dates recorded — saved as Partially Matched.');
+    if (!options?.skipNotice) alert('GRA confirmed with discrepancies and product expiry dates recorded — saved as Partially Matched.');
     showView('gra-processing-partial');
   } else {
     var expEl2 = document.getElementById('gra-view-exptotal');
@@ -12891,7 +12902,7 @@ function confirmGraExpiryDates(){
     if(expEl2) expEl2.textContent = fmtNaira(expected);
     if(recvEl2) recvEl2.textContent = fmtNaira(received);
     if(varEl2) varEl2.textContent = (variance >= 0 ? '+' : '') + fmtNaira(variance);
-    alert('GRA confirmed as matched with product expiry dates recorded.');
+    if (!options?.skipNotice) alert('GRA confirmed as matched with product expiry dates recorded.');
     showView('gra-processing-view');
   }
 }
@@ -13081,13 +13092,14 @@ function recalcPosOrderSummary(){
   rows.forEach(function(row){
     var cell = row.querySelector('.pos-subtotal');
     if(!cell) return;
-    var num = cropMarket.read(cell) || 0;
+    var num = row.dataset.graBatch ? Number(row.dataset.graPrice) * Number(row.querySelector('.pos-qty .n').textContent) : cropMarket.read(cell) || 0;
     subtotal += num;
   });
   var shipping = 12000;
   var tax = Math.round(subtotal * 0.08);
-  var grandTotal = subtotal + shipping + tax;
-  function fmt(n){ return cropMarket.format(n,0); }
+  var receivedStock = !!document.querySelector('#view-pos-sales [data-gra-batch]');
+  var grandTotal = subtotal + shipping + tax - (receivedStock ? posLoyaltyDiscountApplied : 0);
+  function fmt(n){ return cropMarket.format(n,receivedStock ? 2 : 0); }
   var summaryRows = document.querySelectorAll('#view-pos-sales .pos-summary-row');
   if(summaryRows[0]){ var b0 = summaryRows[0].querySelector('b'); if(b0) b0.textContent = fmt(subtotal); }
   if(summaryRows[2]){ var b2 = summaryRows[2].querySelector('b'); if(b2) b2.textContent = fmt(tax); }
@@ -14319,11 +14331,22 @@ function sysSwitchTab(btn){
 }
 
 function sysToggle(btn){
-  btn.classList.toggle('on');
+  var enabled = btn.classList.toggle('on');
+  if (btn.getAttribute('role') === 'switch') btn.setAttribute('aria-checked', String(enabled));
 }
+
+var roundingToggle = document.getElementById('sys-round-display');
+roundingToggle.classList.toggle('on', cropMarket.roundDisplay);
+roundingToggle.setAttribute('aria-checked', String(cropMarket.roundDisplay));
 
 function sysSaveChanges(){
   var statusEl = document.getElementById('sys-save-status');
+  try {
+    cropMarket.setRoundDisplay(roundingToggle.classList.contains('on'));
+    statusEl.querySelector('span').textContent = 'Settings saved successfully.';
+  } catch (_) {
+    statusEl.querySelector('span').textContent = 'The rounding preference could not be saved. Check your browser storage and try again.';
+  }
   statusEl.classList.add('show');
   clearTimeout(window._sysSaveTimer);
   window._sysSaveTimer = setTimeout(function(){ statusEl.classList.remove('show'); }, 3000);
@@ -14341,7 +14364,18 @@ function sysDataAction(label){
   }, 3000);
 }
 
-function openPayModal(){ document.getElementById('pay-modal-overlay').classList.add('open'); }
+function openPayModal(){
+  var modal = document.getElementById('pay-modal-overlay');
+  var total = window.cropGraPricing?.paymentTotal();
+  modal.querySelector('.pay-head p').textContent = 'Total Amount: ' + cropMarket.format(total ?? 25000);
+  modal.querySelector('.pay-split-summary > div:first-child > span:last-child').textContent = cropMarket.format(total ?? 25000);
+  if (total != null) {
+    document.getElementById('pay-tendered').value = cropMarket.input(total);
+    updateChangeDue();
+    updateSplitTotal();
+  }
+  modal.classList.add('open');
+}
 function closePayModal(){ document.getElementById('pay-modal-overlay').classList.remove('open'); }
 function selectPayMethod(el, method){
   el.parentElement.querySelectorAll('.pay-method').forEach(function(m){ m.classList.remove('active'); });
@@ -14364,7 +14398,7 @@ function updateSplitTotal(){
   var rows = document.querySelectorAll('#pay-split-rows .pay-split-amount');
   var allocated = 0;
   rows.forEach(function(r){ allocated += cropMarket.parse(r.value) || 0; });
-  var total = 25000;
+  var total = window.cropGraPricing?.paymentTotal() ?? 25000;
   var remaining = total - allocated;
   document.getElementById('pay-split-allocated').textContent = '₦' + allocated.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   document.getElementById('pay-split-remaining').textContent = '₦' + Math.abs(remaining).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -14477,13 +14511,19 @@ function setCustomerMode(mode){
   document.getElementById('pos-hero-btn-label').textContent = (mode==='virtual') ? 'CREATE ORDER' : (mode==='vendor') ? 'CREATE PURCHASE ORDER' : 'PROCESS SALE';
 }
 function completeSale(){
+  var total = window.cropGraPricing?.paymentTotal();
+  if (total != null && !window.cropGraPricing.sellCart()) return;
+  if (total != null) {
+    document.querySelector('#view-sale-success .suc-info-card .val.dark').textContent = cropMarket.format(total);
+    recalcPosOrderSummary();
+  }
   document.getElementById('suc-btn-print').style.display = (posCustomerMode==='virtual') ? 'none' : '';
   closePayModal();
   showView('sale-success');
 }
 function updateChangeDue(){
   var tendered = cropMarket.parse(document.getElementById('pay-tendered').value) || 0;
-  var due = tendered - 25000;
+  var due = tendered - (window.cropGraPricing?.paymentTotal() ?? 25000);
   var text = cropMarket.format(Math.abs(due));
   document.getElementById('pay-change-due').textContent = text;
   document.getElementById('pay-change-given').value = text;
@@ -14970,7 +15010,7 @@ updateDemoToggleLabel();
 <script src="supplier-returns.js"></script>
 <script src="business-profile.js"></script>
 <script src="credit-invoices.js?v=3"></script>
-<script src="gra-expenses.js"></script>
+<script src="gra-expenses.js?v=2"></script>
 <script src="procurement-overview.js"></script>
 <script src="lpo-costs.js"></script>
 <script src="lpo-sales.js"></script>
@@ -14984,5 +15024,6 @@ updateDemoToggleLabel();
 <script src="marketing-flow.js"></script>
 <script src="product-form.js"></script>
 <script src="delivery-orders.js?v=5"></script>
+<script src="gra-pricing.js"></script>
 </body>
 </html>

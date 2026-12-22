@@ -3,10 +3,18 @@
   // Preview exchange rate, deliberately fixed rather than a live FX quote.
   var rate = 1500, key = 'crop-market-v1', saved, originals = new WeakMap();
   try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+  var roundingKey = 'crop-display-rounding-v1', rounding = false, roundedNodes = new WeakMap();
+  try { rounding = localStorage.getItem(roundingKey) === 'true'; } catch (_) {}
   var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   var usZones = /^(America\/(New_York|Detroit|Kentucky\/.*|Indiana\/.*|Chicago|Menominee|North_Dakota\/.*|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak)|Pacific\/Honolulu)$/;
   var country = saved && /^(NG|US)$/.test(saved.country) ? saved.country : zone === 'Africa/Lagos' ? 'NG' : usZones.test(zone) ? 'US' : null;
   var market = window.cropMarket = {
+    get roundDisplay() { return rounding; },
+    setRoundDisplay: function (enabled) {
+      localStorage.setItem(roundingKey, String(enabled));
+      rounding = enabled;
+      market.refresh?.();
+    },
     country: country, currency: country === 'US' ? 'USD' : 'NGN', rate: rate,
     toLocal: function (n) { return Number(n) / (market.country === 'US' ? rate : 1); },
     toBase: function (n) { return Number(n) * (market.country === 'US' ? rate : 1); },
@@ -76,10 +84,30 @@
         if(cost || /^(recpay-amount|np-unit-price-edit|loyaltycfg-(earnrate|rate))$/.test(input.id) || /(?:Bundle Price|Stock Cost Price)/i.test(context)) {var base=Number(input.value.replace(/,/g,''));input.value=market.input(base);originals.set(input,{base:base,local:input.value});}
       });
     }
+    var approximate = new Intl.NumberFormat(market.currency === 'USD' ? 'en-US' : 'en-NG', {
+      minimumFractionDigits: 1, maximumFractionDigits: 1
+    });
+    function displayAmount(node) {
+      var parent = node.parentElement;
+      if (!parent.closest('.dash-main')) return;
+      var cached = roundedNodes.get(node);
+      var current = node.nodeValue;
+      var exact = cached && cached.rendered === current ? cached.exact : current;
+      var result = rounding ? exact.replace(/(₦|\$)\s*(-?[\d,]+(?:\.\d+)?)(?![\d,.]|[kmb]\b)/gi, function (_, symbol, value) {
+        return symbol + approximate.format(Number(value.replace(/,/g,'')));
+      }) : exact;
+      if (result === current) return;
+      var original = originals.get(parent);
+      var base = original && original.local === parent.textContent ? original.base : market.parse(exact);
+      node.nodeValue = result;
+      roundedNodes.set(node, { exact:exact, rendered:result });
+      if (/^\s*[-−]?[₦$][\d,.]+\s*$/.test(parent.textContent)) originals.set(parent, { base:base, local:parent.textContent });
+    }
     function localize(node) {
       if (node.nodeType === 3) {
         if (!node.parentElement || node.parentElement.closest('script,style,textarea,option,.crop-fx-note,.crop-country,[contenteditable]')) return;
         var text = market.text(node.nodeValue); if (text !== node.nodeValue) {var before=node.parentElement.textContent,base=market.parse(before);node.nodeValue = text;if(/₦\s*[\d,]/.test(before))originals.set(node.parentElement,{base:base,local:node.parentElement.textContent});}
+        displayAmount(node);
       } else if (node.nodeType === 1) {
         if (node.matches('script,style,.crop-fx-note,.crop-country')) return;
         ['placeholder','aria-label','title'].forEach(function(attr){if(node.hasAttribute(attr)){var value=node.getAttribute(attr),text=market.text(value);if(text!==value)node.setAttribute(attr,text);}});

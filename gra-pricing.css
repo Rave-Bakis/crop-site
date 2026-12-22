@@ -1,0 +1,23 @@
+.gra-price-dialog{width:min(660px,calc(100% - 32px));max-height:88dvh;padding:0;border:1px solid #d7e3ef;color:#162a45;background:white;box-shadow:0 16px 60px #10223b35}
+.gra-price-dialog::backdrop{background:#12243b80}
+.gra-price-dialog form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:87dvh}
+.gra-price-dialog header,.gra-price-dialog footer{padding:20px 24px;background:#f3f7fc}
+.gra-price-dialog h2{font-size:22px;margin:0 0 6px}
+.gra-price-dialog p,.gra-price-dialog small,.sys-round-help{color:#52657d;font-size:13px;line-height:1.5}
+.gra-price-dialog p{margin:0}
+.gra-price-lines{padding:16px 24px;overflow:auto}
+.gra-price-lines fieldset{border:1px solid #d7e3ef;padding:12px;margin:0 0 14px;min-width:0}
+.gra-price-lines legend{color:#17365d;font-weight:700;padding:0 6px;overflow-wrap:anywhere}
+.gra-price-lines label{display:flex;gap:10px;padding:12px;margin-top:8px;border:1px solid #e1e9f2;cursor:pointer}
+.gra-price-lines label:has(input:checked){background:#edf5ff;border-color:#79abd9}
+.gra-price-lines label strong,.gra-price-lines label small{display:block}
+.gra-price-lines input[type=radio]{align-self:flex-start;accent-color:#2852b3}
+.gra-price-lines .gra-price-manual{align-items:center;justify-content:space-between}
+.gra-price-manual input{width:120px;border:1px solid #97aaca;padding:8px}
+.gra-price-dialog footer{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px}
+.gra-price-dialog footer p:not(:empty){width:100%;color:#a3251d}
+.gra-price-review p{font-size:14px;color:#324965;margin:4px 0}
+.gra-price-review button{align-self:flex-start}
+.sys-round-help{display:block;max-width:450px;margin-top:4px}
+.gra-stock-search{width:100%;border:0;text-align:left;font:inherit;color:#17365d}
+.gra-sale-batch{color:#52657d;font-size:11px}

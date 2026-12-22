@@ -21,7 +21,7 @@
   function save(next){
     if(storageError)return storageError;
     try{if(localStorage.getItem(key)!==saved)return 'GRA expense records changed in another tab. Reload before saving.';var serialized=JSON.stringify(next);localStorage.setItem(key,serialized);saved=serialized;data=next;return '';}
-    catch(error){return 'Unable to save the expense. Browser storage is full or unavailable. No expense has been recorded.';}
+    catch(error){return 'Unable to save these changes. Browser storage is full or unavailable.';}
   }
   function gras(){
     var records={},source=window.getSupplierProcurementSnapshot?window.getSupplierProcurementSnapshot():{receivedPurchaseOrders:{}};
@@ -96,22 +96,41 @@
     root.querySelectorAll('.grav-field').forEach(function(f){var label=f.querySelector('.lbl')?.textContent.trim();if(map[label])f.querySelector('.val').textContent=map[label];});
     root.querySelector('.grav-table tbody').innerHTML=g.items.map(function(it){return '<tr><td><div class="gra-item-name">'+esc(it.name)+'</div><div class="gra-item-sku">'+esc(it.unit||'units')+'</div></td><td class="center">'+it.qtyPurchased+' / '+(it.qtyOrdered==null?it.qtyPurchased:it.qtyOrdered)+'</td><td class="right">'+money(it.unitCost)+'</td><td class="center">'+(it.qtyPurchased===it.qtyOrdered?'✓':'Partial')+'</td></tr>';}).join('');
     var expected=round(g.items.reduce(function(s,it){return s+(it.qtyOrdered==null?it.qtyPurchased:it.qtyOrdered)*it.unitCost;},0));
-    root.querySelector('[id$="recvtotal"]').textContent=money(g.receivedValue);root.querySelector('[id$="exptotal"]').textContent=money(expected);root.querySelector('[id$="variance"]').textContent=money(round(g.receivedValue-expected));decorate(root);
+    root.querySelector('[id$="recvtotal"]').textContent=money(g.receivedValue);root.querySelector('[id$="exptotal"]').textContent=money(expected);root.querySelector('[id$="variance"]').textContent=money(round(g.receivedValue-expected));decorate(root);window.cropGraPricing?.renderReceipt(root,g);
   }
   window.openProcessedGra=function(id){var g=gras().find(function(g){return g.id===id;});if(!g)return;var view=g.status==='Partially Matched'?'gra-processing-partial':'gra-processing-view';showView(view);applyProcessed(document.getElementById('view-'+view),g);};
   function renderProcessedRows(){var body=document.querySelector('#view-gra-processing .grl-table tbody');if(!body)return;body.querySelectorAll('.ge-processed-row').forEach(function(row){row.remove();});Object.values(data.gras).forEach(function(g){if(Array.from(body.querySelectorAll('.sret-gra-row [data-po]')).some(function(el){return el.dataset.po===g.po;}))return;var row=document.createElement('tr');row.className='ge-processed-row';row.innerHTML='<td class="grl-gra-id">'+esc(g.id)+'</td><td>'+esc(g.supplier)+'</td><td>'+esc(g.po)+'</td><td>'+displayDate(g.date)+'</td><td><span class="grl-status-pill '+(g.status==='Matched'?'matched':'partial')+'">'+esc(g.status)+'</span></td><td>See supplier invoices</td><td>'+esc(g.recordedBy||'Procurement')+'</td><td><button type="button" class="ge-link" data-id="'+esc(g.id)+'" onclick="openProcessedGra(this.dataset.id)">View GRA</button></td>';body.prepend(row);});}
   var originalOpenSupplierGra=window.openSupplierReturnGra;
   window.openSupplierReturnGra=function(po){var result=originalOpenSupplierGra.apply(this,arguments),g=Object.values(data.gras).find(function(g){return ref(g.po)===ref(po);});if(g){var target=g.status==='Partially Matched'?'gra-processing-partial':'gra-processing-view';if(!document.getElementById('view-'+target).classList.contains('active'))showView(target);applyProcessed(document.getElementById('view-'+target),g);}return result;};
+  // Keep the receipt, its pricing decisions and stock changes in the same save.
+  window.graStockStore = {
+    read: function () { return clone(data.stockBatches || []); },
+    receipt: function (id) { return data.gras[id] ? clone(data.gras[id]) : null; },
+    update: function (change) {
+      var next = clone(data);
+      try { change(next); } catch (error) { return error.message; }
+      return save(next);
+    }
+  };
   var originalConfirm=window.confirmGraExpiryDates;
   window.confirmGraExpiryDates=function(){
     var pending=document.getElementById('view-gra-processing-detail'),heading=pending.querySelector('.gra-hero h1').textContent,po=ref(heading.match(/(?:LPO|PO)-[\w-]+/)?.[0]),order=window.lpoData[po],supplier=pending.querySelector('.gra-ref-chip')?.textContent.trim()||order?.supplier||'';
-    var items=Array.from(document.querySelectorAll('#gpd-items-table tbody tr')).map(function(row){var name=row.querySelector('.gra-item-name').childNodes[0].textContent.trim(),inputs=row.querySelectorAll('.gra-received-input'),known=order?.items.find(function(it){return it.name===name;});return {name:name,sku:row.querySelector('.gra-item-sku')?.textContent.replace(/^SKU:\s*/,'').trim()||'',unit:known?.unit||'units',qtyPurchased:Number(inputs[0].value),qtyOrdered:Number(row.querySelector('.gra-ordered-qty').textContent),unitCost:cropMarket.read(inputs[1])};});
+    var items=Array.from(document.querySelectorAll('#gpd-items-table tbody tr')).map(function(row,index){var name=row.querySelector('.gra-item-name').childNodes[0].textContent.trim(),inputs=row.querySelectorAll('.gra-received-input'),known=order?.items.find(function(it){return it.name===name;});return {name:name,sku:row.querySelector('.gra-item-sku')?.textContent.replace(/^SKU:\s*/,'').trim()||'',unit:known?.unit||'units',expiresAt:document.getElementById('graexpiry-date-'+index)?.value||'',qtyPurchased:inputs[0].value===''?NaN:Number(inputs[0].value),qtyOrdered:Number(row.querySelector('.gra-ordered-qty').textContent),unitCost:inputs[1].value===''?NaN:cropMarket.read(inputs[1])};});
     if(!po||!items.length||items.some(function(it){return !Number.isFinite(it.qtyPurchased)||it.qtyPurchased<0||!Number.isFinite(it.unitCost)||it.unitCost<0;})){alert('Check the received quantities and unit costs before confirming the GRA.');return;}
     var id='GRA-'+po,g={id:id,po:po,supplier:supplier,branch:order?.branch||'',date:today(),items:items,receivedValue:round(items.reduce(function(s,it){return s+it.qtyPurchased*it.unitCost;},0)),status:items.some(function(it){return it.qtyPurchased!==it.qtyOrdered;})?'Partially Matched':'Matched',recordedAt:new Date().toISOString(),recordedBy:pending.querySelector('.dash-user-name')?.textContent.trim()||'Admin'};
-    var next=clone(data);next.gras[id]=g;var error=save(next);if(error){alert(error);return;}
-    var result=originalConfirm.apply(this,arguments),active=document.querySelector('.view.active');
+    if (data.gras[id]?.recordedAt) {
+      closeGraExpiryModal();
+      openProcessedGra(id);
+      window.cropGraPricing?.prompt(id);
+      return;
+    }
+    var next=clone(data);
+    try { window.cropGraPricing?.receive(next, g); }
+    catch (error) { alert(error.message); return; }
+    next.gras[id]=g;var error=save(next);if(error){alert(error);return;}
+    var result=originalConfirm.call(this, { skipNotice: !!g.pricing?.length }),active=document.querySelector('.view.active');
     if(active&&['view-gra-processing-view','view-gra-processing-partial'].includes(active.id))applyProcessed(active,g);
-    renderProcessedRows();window.dispatchEvent(new CustomEvent('crop:gra-updated'));return result;
+    renderProcessedRows();window.dispatchEvent(new CustomEvent('crop:gra-updated'));window.cropGraPricing?.prompt(id);return result;
   };
   var previousShowView=window.showView;
   window.showView=function(name){var result=previousShowView.apply(this,arguments);if(name==='gra-processing-view'||name==='gra-processing-partial')decorate(document.getElementById('view-'+name));if(name==='gra-processing')renderProcessedRows();return result;};
