@@ -13,6 +13,16 @@
     { po:'PO-DEMO-203', supplier:'Demo Household Supply', items:[
       { sku:'DEMO-HSP-500', name:'Demo Hand Soap 500ml', available:4, cost:1800, price:2700, incoming:1600, quantity:9 },
       { sku:'DEMO-DSH-750', name:'Demo Dish Soap 750ml', available:3, cost:2200, price:3300, incoming:2500, quantity:8 }
+    ]},
+    { po:'PO-DEMO-204', supplier:'Demo Pantry Supply', items:[
+      { sku:'DEMO-OIL-1L', name:'Demo Sunflower Oil 1L', available:3, cost:3600, price:4500, incoming:4000, quantity:12 }
+    ]},
+    { po:'PO-DEMO-205', supplier:'Demo Dairy Supply', items:[
+      { sku:'DEMO-YGT-500', name:'Demo Plain Yogurt 500g', available:2, cost:2400, price:3000, incoming:2000, quantity:10 }
+    ]},
+    { po:'PO-DEMO-206', supplier:'Demo Household Supply', items:[
+      { sku:'DEMO-LIQ-1L', name:'Demo Laundry Liquid 1L', available:4, cost:3200, price:4800, incoming:3500, quantity:8 },
+      { sku:'DEMO-FCL-1L', name:'Demo Floor Cleaner 1L', available:3, cost:2500, price:3750, incoming:2250, quantity:9 }
     ]}
   ];
   var openingStock = fixtures.flatMap(function (fixture) {
